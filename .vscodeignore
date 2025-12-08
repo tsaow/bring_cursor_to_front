@@ -1,0 +1,23 @@
+.vscode/**
+.vscode-test/**
+src/**
+.gitignore
+.yarnrc
+vsc-extension-quickstart.md
+**/tsconfig.json
+**/.eslintrc.json
+**/*.map
+**/*.ts
+node_modules/**
+*.vsix
+
+# Old script-based implementation files
+bring_cursor_to_front.sh
+bring_cursor_to_front.ps1
+bring_cursor_to_front.bat
+hooks.json
+install.sh
+install.bat
+uninstall.sh
+uninstall.bat
+

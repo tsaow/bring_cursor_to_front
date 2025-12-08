@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "hooks": {
+    "stop": [
+      {
+        "command": "~/.cursor/scripts/bring_cursor_to_front.sh"
+      }
+    ]
+  }
+}
+

@@ -1,0 +1,74 @@
+{
+  "name": "bring-cursor-to-front",
+  "displayName": "Bring Cursor to Front",
+  "description": "Automatically brings Cursor to the front when AI finishes responding",
+  "version": "1.0.0",
+  "publisher": "William Tsao",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/tsaow/bring_cursor_to_front"
+  },
+  "engines": {
+    "vscode": "^1.74.0"
+  },
+  "categories": [
+    "Other"
+  ],
+  "keywords": [
+    "cursor",
+    "ai",
+    "focus",
+    "window",
+    "productivity"
+  ],
+  "icon": "images/icon.png",
+  "activationEvents": [
+    "onStartupFinished"
+  ],
+  "main": "./out/extension.js",
+  "contributes": {
+    "commands": [
+      {
+        "command": "bringCursorToFront.toggle",
+        "title": "Bring Cursor to Front: Toggle"
+      },
+      {
+        "command": "bringCursorToFront.enable",
+        "title": "Bring Cursor to Front: Enable"
+      },
+      {
+        "command": "bringCursorToFront.disable",
+        "title": "Bring Cursor to Front: Disable"
+      }
+    ],
+    "configuration": {
+      "title": "Bring Cursor to Front",
+      "properties": {
+        "bringCursorToFront.enabled": {
+          "type": "boolean",
+          "default": true,
+          "description": "Enable or disable bringing Cursor to front when AI finishes responding"
+        }
+      }
+    }
+  },
+  "scripts": {
+    "vscode:prepublish": "npm run compile",
+    "compile": "tsc -p ./",
+    "watch": "tsc -watch -p ./",
+    "pretest": "npm run compile",
+    "lint": "eslint src --ext ts",
+    "package": "vsce package",
+    "publish": "vsce publish"
+  },
+  "devDependencies": {
+    "@types/node": "^20.10.0",
+    "@types/vscode": "^1.74.0",
+    "@typescript-eslint/eslint-plugin": "^6.13.0",
+    "@typescript-eslint/parser": "^6.13.0",
+    "eslint": "^8.54.0",
+    "typescript": "^5.3.2",
+    "@vscode/vsce": "^2.22.0"
+  }
+}
+
