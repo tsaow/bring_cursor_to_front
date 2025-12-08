@@ -2,7 +2,7 @@
   "name": "bring-cursor-to-front",
   "displayName": "Bring Cursor to Front",
   "description": "Automatically brings Cursor to the front when AI finishes responding",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "publisher": "WilliamTsao",
   "repository": {
     "type": "git",
@@ -71,4 +71,3 @@
     "@vscode/vsce": "^2.22.0"
   }
 }
-
