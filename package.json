@@ -3,7 +3,7 @@
   "displayName": "Bring Cursor to Front",
   "description": "Automatically brings Cursor to the front when AI finishes responding",
   "version": "1.0.0",
-  "publisher": "William Tsao",
+  "publisher": "WilliamTsao",
   "repository": {
     "type": "git",
     "url": "https://github.com/tsaow/bring_cursor_to_front"

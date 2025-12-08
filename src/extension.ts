@@ -14,7 +14,57 @@ let statusBarItem: vscode.StatusBarItem;
 // Platform-specific scripts embedded in the extension
 const SCRIPT_SH = `#!/bin/bash
 # Brings Cursor app to the front when executed
-# Cross-platform: macOS and Linux
+# Cross-platform: macOS, Linux, and WSL
+
+# Check if running in WSL
+is_wsl() {
+    if grep -qiE "(microsoft|wsl)" /proc/version 2>/dev/null; then
+        return 0
+    fi
+    return 1
+}
+
+bring_to_front_windows() {
+    # Use PowerShell to bring Cursor to front on Windows/WSL
+    powershell.exe -NoProfile -Command '
+        Add-Type @"
+using System;
+using System.Runtime.InteropServices;
+public class Win32 {
+    [DllImport("user32.dll")]
+    public static extern bool SetForegroundWindow(IntPtr hWnd);
+    [DllImport("user32.dll")]
+    public static extern bool ShowWindow(IntPtr hWnd, int nCmdShow);
+    [DllImport("user32.dll")]
+    public static extern bool IsIconic(IntPtr hWnd);
+    [DllImport("user32.dll")]
+    public static extern IntPtr GetForegroundWindow();
+    [DllImport("user32.dll")]
+    public static extern bool BringWindowToTop(IntPtr hWnd);
+    [DllImport("user32.dll")]
+    public static extern bool AttachThreadInput(uint idAttach, uint idAttachTo, bool fAttach);
+    [DllImport("user32.dll")]
+    public static extern uint GetWindowThreadProcessId(IntPtr hWnd, IntPtr ProcessId);
+    [DllImport("kernel32.dll")]
+    public static extern uint GetCurrentThreadId();
+}
+"@
+        $procs = Get-Process -Name "Cursor" -ErrorAction SilentlyContinue
+        foreach ($p in $procs) {
+            if ($p.MainWindowHandle -ne [IntPtr]::Zero) {
+                $hwnd = $p.MainWindowHandle
+                $fgThread = [Win32]::GetWindowThreadProcessId([Win32]::GetForegroundWindow(), [IntPtr]::Zero)
+                $curThread = [Win32]::GetCurrentThreadId()
+                [Win32]::AttachThreadInput($fgThread, $curThread, $true)
+                if ([Win32]::IsIconic($hwnd)) { [Win32]::ShowWindow($hwnd, 9) }
+                [Win32]::BringWindowToTop($hwnd)
+                [Win32]::SetForegroundWindow($hwnd)
+                [Win32]::AttachThreadInput($fgThread, $curThread, $false)
+                break
+            }
+        }
+    ' 2>/dev/null
+}
 
 case "$(uname -s)" in
     Darwin)
@@ -22,18 +72,22 @@ case "$(uname -s)" in
         osascript -e 'tell application "Cursor" to activate'
         ;;
     Linux)
-        # Linux - try multiple methods
-        if command -v wmctrl &> /dev/null; then
+        if is_wsl; then
+            # WSL - use PowerShell to control Windows
+            bring_to_front_windows
+        elif command -v wmctrl &> /dev/null; then
             wmctrl -a "Cursor"
         elif command -v xdotool &> /dev/null; then
             xdotool search --name "Cursor" windowactivate
         else
             echo "Error: Neither wmctrl nor xdotool found. Please install one:"
             echo "  Ubuntu/Debian: sudo apt install wmctrl"
-            echo "  Fedora: sudo dnf install wmctrl"
-            echo "  Arch: sudo pacman -S wmctrl"
             exit 1
         fi
+        ;;
+    CYGWIN*|MINGW*|MSYS*)
+        # Git Bash or Cygwin on Windows
+        bring_to_front_windows
         ;;
     *)
         echo "Unsupported OS: $(uname -s)"
@@ -43,7 +97,7 @@ esac
 `;
 
 const SCRIPT_PS1 = `# Brings Cursor app to the front when executed
-# Windows PowerShell script
+# Windows PowerShell script - uses thread input attachment for reliable focus
 
 Add-Type @"
 using System;
@@ -58,20 +112,55 @@ public class WindowHelper {
     
     [DllImport("user32.dll")]
     public static extern bool IsIconic(IntPtr hWnd);
+    
+    [DllImport("user32.dll")]
+    public static extern IntPtr GetForegroundWindow();
+    
+    [DllImport("user32.dll")]
+    public static extern bool BringWindowToTop(IntPtr hWnd);
+    
+    [DllImport("user32.dll")]
+    public static extern bool AttachThreadInput(uint idAttach, uint idAttachTo, bool fAttach);
+    
+    [DllImport("user32.dll")]
+    public static extern uint GetWindowThreadProcessId(IntPtr hWnd, IntPtr ProcessId);
+    
+    [DllImport("kernel32.dll")]
+    public static extern uint GetCurrentThreadId();
+    
+    [DllImport("user32.dll")]
+    public static extern bool ShowWindowAsync(IntPtr hWnd, int nCmdShow);
 }
 "@
 
-$process = Get-Process -Name "Cursor" -ErrorAction SilentlyContinue | Select-Object -First 1
-
-if ($process -and $process.MainWindowHandle -ne [IntPtr]::Zero) {
-    $hwnd = $process.MainWindowHandle
-    
-    # If window is minimized, restore it first
-    if ([WindowHelper]::IsIconic($hwnd)) {
-        [WindowHelper]::ShowWindow($hwnd, 9)  # SW_RESTORE
+# Find Cursor process with a valid window handle
+$procs = Get-Process -Name "Cursor" -ErrorAction SilentlyContinue
+foreach ($process in $procs) {
+    if ($process.MainWindowHandle -ne [IntPtr]::Zero) {
+        $hwnd = $process.MainWindowHandle
+        
+        # Get foreground window thread and current thread
+        $foregroundThread = [WindowHelper]::GetWindowThreadProcessId([WindowHelper]::GetForegroundWindow(), [IntPtr]::Zero)
+        $currentThread = [WindowHelper]::GetCurrentThreadId()
+        
+        # Attach to foreground thread to gain focus permission
+        [WindowHelper]::AttachThreadInput($foregroundThread, $currentThread, $true) | Out-Null
+        
+        # If window is minimized, restore it
+        if ([WindowHelper]::IsIconic($hwnd)) {
+            [WindowHelper]::ShowWindow($hwnd, 9) | Out-Null  # SW_RESTORE
+        }
+        
+        # Bring window to front using multiple methods for reliability
+        [WindowHelper]::BringWindowToTop($hwnd) | Out-Null
+        [WindowHelper]::SetForegroundWindow($hwnd) | Out-Null
+        [WindowHelper]::ShowWindowAsync($hwnd, 5) | Out-Null  # SW_SHOW
+        
+        # Detach from foreground thread
+        [WindowHelper]::AttachThreadInput($foregroundThread, $currentThread, $false) | Out-Null
+        
+        break
     }
-    
-    [WindowHelper]::SetForegroundWindow($hwnd)
 }
 `;
 
